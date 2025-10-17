@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kuis: Jenis & Fungsi Komponen Hardware</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--good:#16a34a;--bad:#ef4444}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Arial;background:linear-gradient(180deg,#071129 0%, #061426 100%);color:#e6eef6}
+    .wrap{max-width:900px;margin:28px auto;padding:20px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    h1{margin:0 0 6px;font-size:20px}
+    p.lead{color:var(--muted);margin:0 0 12px}
+    .center{display:flex;gap:8px;align-items:center}
+    label.input{display:block;margin-bottom:8px}
+    input[type=text]{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    button{background:var(--accent);border:0;padding:10px 14px;border-radius:8px;color:#04202a;font-weight:600;cursor:pointer}
+    .row{display:flex;gap:12px}
+    .question{margin-top:14px}
+    .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+    .choice{padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);cursor:pointer}
+    .choice.disabled{opacity:0.6;pointer-events:none}
+    .feedback{margin-top:12px;padding:10px;border-radius:8px}
+    .feedback.good{background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.18);color:var(--good)}
+    .feedback.bad{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.12);color:var(--bad)}
+    .loading{margin-top:12px}
+    .progress{height:10px;border-radius:999px;background:rgba(255,255,255,0.05);overflow:hidden}
+    .bar{height:100%;width:0%;background:linear-gradient(90deg,rgba(6,182,212,0.9),rgba(99,102,241,0.9))}
+    .meta{display:flex;justify-content:space-between;gap:12px;margin-top:12px;color:var(--muted);font-size:13px}
+    .history, .leaderboard{margin-top:14px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px dashed rgba(255,255,255,0.03);text-align:left}
+    small.muted{color:var(--muted)}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit;padding:8px;border-radius:8px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+    @media(max-width:600px){.choices{grid-template-columns:1fr}.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="wrap card">
+    <h1>Kuis: Jenis & Fungsi Komponen Hardware</h1>
+    <p class="lead">Masukkan nama lalu mulai kuis. Setelah menjawab akan muncul <strong>Benar</strong> atau <strong>Salah</strong>, lalu loading 15 detik sebelum soal berikutnya. Skor disimpan ke leaderboard lokal (perangkat).</p>
+
+    <div id="startScreen">
+      <label class="input">Nama pemain
+        <input id="playerName" type="text" placeholder="Tulis namamu..." />
+      </label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <label class="input" style="flex:1">Jumlah soal
+          <select id="numQuestions" style="width:100%;padding:8px;border-radius:8px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,0.04)">
+            <option value="5">5</option>
+            <option value="7" selected>7 (disarankan)</option>
+            <option value="10">10</option>
+          </select>
+        </label>
+        <button id="startBtn">Mulai Kuis</button>
+      </div>
+    </div>
+
+    <div id="quizScreen" style="display:none">
+      <div class="meta"><div>Nama: <strong id="showName"></strong></div><div>Skor: <strong id="score">0</strong></div></div>
+      <div class="question card" style="margin-top:10px;padding:12px">
+        <div id="qIndex" class="muted small">Soal 1</div>
+        <h2 id="questionText" style="margin:8px 0 0;font-size:18px"></h2>
+        <div class="choices" id="choices"></div>
+        <div id="feedbackContainer"></div>
+        <div id="loadingSection" class="loading" style="display:none">
+          <div>Persiapan soal selanjutnya... (<span id="countdown">15</span>s)</div>
+          <div class="progress" style="margin-top:8px"><div class="bar" id="bar"></div></div>
+        </div>
+      </div>
+
+      <div class="history card" style="padding:10px">
+        <h3 style="margin:0 0 8px">History Jawaban</h3>
+        <table id="historyTable"><thead><tr><th>No</th><th>Soal</th><th>Jawaban</th><th>Benar?</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+        <button id="endBtn" class="btn-ghost">Selesai & Simpan</button>
+      </div>
+    </div>
+
+    <div id="endScreen" style="display:none">
+      <h2>Hasil</h2>
+      <p>Nama: <strong id="endName"></strong> — Skor: <strong id="endScore"></strong></p>
+      <div class="leaderboard card" style="padding:10px">
+        <h3 style="margin:0 0 8px">Leaderboard (perangkat ini)</h3>
+        <table id="leaderTable"><thead><tr><th>Rank</th><th>Nama</th><th>Score</th><th>Tanggal</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="restartBtn">Main Lagi</button>
+        <button id="clearLb" class="btn-ghost">Hapus Leaderboard</button>
+      </div>
+    </div>
+
+    <footer>File ini single‑file. Unggah ke GitHub Pages atau buka langsung di Chrome (File → Open).</footer>
+  </div>
+
+  <script>
+    // Soal contoh: Jenis dan fungsi komponen hardware
+    const BANK = [
+      {q: 'Apa fungsi utama CPU (Central Processing Unit)?', choices: ['Menyimpan data secara permanen','Mengatur dan mengeksekusi instruksi program','Menghubungkan perangkat ke jaringan','Menampilkan gambar ke layar'], a:1},
+      {q: 'Apa fungsi RAM pada komputer?', choices: ['Menyimpan data sementara untuk akses cepat oleh CPU','Menyuplai daya ke komponen','Menyimpan file jangka panjang','Mengatur aliran jaringan'], a:0},
+      {q: 'Apa peran motherboard?', choices: ['Memberi daya ke seluruh rumah','Menghubungkan dan mengkoordinasi komponen komputer','Menambah kapasitas penyimpanan','Melindungi komputer dari virus'], a:1},
+      {q: 'Apa fungsi hard disk (HDD) atau SSD?', choices: ['Menyimpan data jangka panjang','Memproses instruksi program','Meningkatkan kecepatan CPU','Mengatur suhu komputer'], a:0},
+      {q: 'Apa fungsi power supply (PSU)?', choices: ['Menyediakan dan menstabilkan daya listrik ke komponen','Menambah memori komputer','Mengatur sinyal jaringan','Menampilkan output audio'], a:0},
+      {q: 'Apa kegunaan GPU (kartu grafis)?', choices: ['Mengelola tugas jaringan','Memproses grafis dan rendering gambar/video','Meningkatkan kapasitas penyimpanan','Mengatur audio dan suara'], a:1},
+      {q: 'Apa fungsi heatsink / kipas pada PC?', choices: ['Menyimpan data sementara','Mendinginkan komponen agar tidak overheat','Meningkatkan sinyal Wi‑Fi','Mengatur warna LED'], a:1},
+      {q: 'Apa itu BIOS/UEFI?', choices: ['Perangkat keras untuk menyimpan file','Perangkat lunak firmware untuk inisialisasi hardware saat boot','Kartu jaringan eksternal','Sistem keamanan antivirus'], a:1},
+      {q: 'Apa fungsi kartu jaringan (NIC)?', choices: ['Menghubungkan komputer ke jaringan / internet','Menyimpan file cadangan','Memproses suara','Mengontrol lampu RGB'], a:0},
+      {q: 'Apa perbedaan HDD dan SSD secara singkat?', choices: ['HDD lebih cepat dari SSD','SSD menggunakan memori flash dan biasanya lebih cepat dari HDD','HDD tidak membutuhkan daya','SSD hanya untuk server'], a:1}
+    ];
+
+    // App state
+    let questions = [];
+    let current = 0;
+    let score = 0;
+    let history = [];
+    let player = '';
+    let numQ = 7;
+
+    const startBtn = document.getElementById('startBtn');
+    const startScreen = document.getElementById('startScreen');
+    const quizScreen = document.getElementById('quizScreen');
+    const endScreen = document.getElementById('endScreen');
+
+    startBtn.addEventListener('click', ()=>{
+      player = document.getElementById('playerName').value.trim() || 'Pemain';
+      numQ = parseInt(document.getElementById('numQuestions').value,10) || 7;
+      // prepare question set (shuffle and slice)
+      questions = shuffle([...BANK]).slice(0,numQ);
+      current = 0; score = 0; history = [];
+      document.getElementById('showName').innerText = player;
+      document.getElementById('score').innerText = score;
+      startScreen.style.display = 'none';
+      endScreen.style.display = 'none';
+      quizScreen.style.display = 'block';
+      renderQuestion();
+    });
+
+    function renderQuestion(){
+      const q = questions[current];
+      document.getElementById('qIndex').innerText = `Soal ${current+1} dari ${questions.length}`;
+      document.getElementById('questionText').innerText = q.q;
+      const ch = document.getElementById('choices'); ch.innerHTML='';
+      document.getElementById('feedbackContainer').innerHTML='';
+      document.getElementById('loadingSection').style.display='none';
+      q.choices.forEach((c,idx)=>{
+        const btn = document.createElement('div'); btn.className='choice'; btn.tabIndex=0; btn.innerText = c;
+        btn.addEventListener('click', ()=> selectAnswer(idx,btn));
+        ch.appendChild(btn);
+      });
+      updateHistoryTable();
+    }
+
+    function selectAnswer(idx, btnEl){
+      // disable choices
+      document.querySelectorAll('.choice').forEach(el=>el.classList.add('disabled'));
+      const q = questions[current];
+      const correct = q.a === idx;
+      if(correct){ score += 10; }
+      document.getElementById('score').innerText = score;
+      // show feedback
+      const fc = document.getElementById('feedbackContainer');
+      const div = document.createElement('div'); div.className='feedback ' + (correct? 'good':'bad');
+      div.innerText = correct? 'Benar! +10 poin' : `Salah. Jawaban benar: ${q.choices[q.a]}`;
+      fc.appendChild(div);
+      // record history
+      history.push({no: current+1, soal: q.q, chosen: q.choices[idx], correct: correct, correctAns: q.choices[q.a]});
+      updateHistoryTable();
+      // start 15s countdown
+      startCountdown(15, ()=>{
+        current++;
+        if(current < questions.length){ renderQuestion(); }
+        else { finishQuiz(); }
+      });
+    }
+
+    function startCountdown(seconds, cb){
+      document.getElementById('loadingSection').style.display='block';
+      const cdEl = document.getElementById('countdown');
+      const bar = document.getElementById('bar');
+      bar.style.width = '0%';
+      let t = seconds; cdEl.innerText = t;
+      const total = seconds; const start = Date.now();
+      const iv = setInterval(()=>{
+        const elapsed = (Date.now()-start)/1000;
+        const pct = Math.min(100, (elapsed/total)*100);
+        bar.style.width = pct + '%';
+        const rem = Math.ceil(total - elapsed);
+        cdEl.innerText = rem>0? rem : 0;
+        if(elapsed >= total){ clearInterval(iv); document.getElementById('loadingSection').style.display='none'; cb(); }
+      },200);
+    }
+
+    function finishQuiz(){
+      quizScreen.style.display='none';
+      endScreen.style.display='block';
+      document.getElementById('endName').innerText = player;
+      document.getElementById('endScore').innerText = score;
+      saveToLeaderboard({name:player,score:score,date:new Date().toLocaleString()});
+      renderLeaderboard();
+    }
+
+    document.getElementById('endBtn').addEventListener('click', finishQuiz);
+    document.getElementById('restartBtn').addEventListener('click', ()=>{
+      endScreen.style.display='none'; startScreen.style.display='block';
+    });
+    document.getElementById('clearLb').addEventListener('click', ()=>{
+      if(confirm('Hapus seluruh leaderboard di perangkat ini?')){ localStorage.removeItem('quiz_leaderboard'); renderLeaderboard(); alert('Leaderboard dihapus.'); }
+    });
+
+    function updateHistoryTable(){
+      const tbody = document.querySelector('#historyTable tbody'); tbody.innerHTML='';
+      history.forEach(h=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${h.no}</td><td><small class=\"muted\">${truncate(h.soal,60)}</small></td><td>${escapeHtml(h.chosen)}</td><td>${h.correct? 'Ya' : 'Tidak'}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Leaderboard (localStorage)
+    function saveToLeaderboard(entry){
+      const key = 'quiz_leaderboard';
+      const list = JSON.parse(localStorage.getItem(key) || '[]');
+      list.push(entry);
+      list.sort((a,b)=> b.score - a.score || new Date(b.date) - new Date(a.date));
+      localStorage.setItem(key, JSON.stringify(list.slice(0,50)));
+    }
+
+    function renderLeaderboard(){
+      const key = 'quiz_leaderboard';
+      const list = JSON.parse(localStorage.getItem(key) || '[]');
+      const tbody = document.querySelector('#leaderTable tbody'); tbody.innerHTML='';
+      list.slice(0,10).forEach((e,i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i+1}</td><td>${escapeHtml(e.name)}</td><td>${e.score}</td><td><small class=\"muted\">${e.date}</small></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Utilities
+    function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+    function truncate(s,n){ return s.length>n? s.slice(0,n-1)+'…':s; }
+    function escapeHtml(text){ return text.replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[c]); }
+
+    // initial render for leaderboard (if user opens end screen directly)
+    renderLeaderboard();
+
+    // Accessibility: start quiz with Enter in name field
+    document.getElementById('playerName').addEventListener('keydown', (e)=>{ if(e.key === 'Enter') startBtn.click(); });
+  </script>
+</body>
+</html>
